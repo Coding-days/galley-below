@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Galley Below</title>
+<meta name="claude:search" content="A first-person 3D cooking rush game set in the galley of a submarine. The player grabs ingredients, chops, fries, simmers, plates, tosses food across the room, washes up and patches leaks to fill crew tickets before they expire. Bright butter-yellow and tomato-red kitchen with portholes. Three shifts, star ratings, keyboard and mouse or touch. Also: kitchen chaos game, time-management cooking game, FPS cooking.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Barlow:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:light;--red:#d63a2f;--butter:#ffd873;--ink:#2b1420;--paper:#fffaf0;--sea:#0f8b9c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:var(--red);color:var(--ink);font:600 16px/1.4 Barlow,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2,.big{font-family:"Bowlby One",Impact,sans-serif;font-weight:400;line-height:1.05;margin:0}
+button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px}
+button:focus-visible{outline:4px solid var(--sea);outline-offset:3px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<canvas id="view" aria-label="First-person view of the galley"></canvas>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none}
+#tickets{position:absolute;top:0;left:12px;right:150px;display:flex;gap:10px}
+.tk{flex:0 1 190px;background:var(--paper);border-radius:0 0 10px 10px;overflow:hidden;box-shadow:0 5px 0 #2b142040}
+.tk .t{height:9px;background:#e8d9c0}.tk .t i{display:block;height:100%;background:var(--sea)}
+.tk.low .t i{background:var(--red)}.tk.low{animation:shake .3s infinite}
+.tk .d{display:flex;align-items:center;gap:6px;padding:4px 10px 0;font-weight:700;line-height:1.1}
+.tk .d img{width:56px;height:56px;flex:none}
+.tk .c{display:flex;gap:4px;padding:2px 8px 7px;font-size:13px;line-height:1.1;text-align:center}
+.tk .c span{flex:1}.tk .c img{display:block;width:44px;height:44px;margin:0 auto}
+@keyframes shake{25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+#stats{position:absolute;top:10px;right:12px;text-align:right;color:var(--paper);text-shadow:0 2px 0 var(--ink),0 0 8px #2b142099}
+#clock{font-size:36px}#score{font-size:22px;color:var(--butter)}
+#aim{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #2b142080}
+#aim.on{background:var(--butter);transform:scale(1.5)}
+#prompt{position:absolute;left:50%;top:calc(50% + 24px);transform:translateX(-50%);display:grid;gap:5px;justify-items:center;width:max-content;max-width:90vw}
+#prompt span{background:#2b1420d9;color:#fff;border-radius:7px;padding:4px 11px}
+#prompt b{color:var(--butter)}#prompt .no{color:#ffc3b5}
+#coach{position:absolute;left:50%;top:162px;transform:translateX(-50%);background:var(--sea);color:#fff;border-radius:9px;padding:9px 16px;max-width:min(520px,92vw);width:max-content;text-align:center;font-size:17px}
+#say{position:absolute;left:50%;top:31%;transform:translateX(-50%);font-size:28px;color:#fff;text-shadow:0 3px 0 var(--ink);text-align:center;width:90vw;opacity:0;transition:opacity .25s}
+#keys{position:absolute;left:14px;bottom:12px;color:#fff;text-shadow:0 1px 3px #000;font-size:14px}
+#touch{position:absolute;inset:0}#touch button{position:absolute;pointer-events:auto;border-radius:50%;background:var(--paper);box-shadow:0 5px 0 #2b142066;touch-action:none}
+#bg{right:20px;bottom:104px;width:88px;height:88px;background:var(--butter)!important}#bw{right:118px;bottom:42px;width:78px;height:78px}#bt{right:22px;bottom:22px;width:66px;height:66px}#bp{right:12px;top:84px;width:56px;height:44px;border-radius:9px!important;font-size:14px}
+#stick{position:absolute;left:28px;bottom:36px;width:120px;height:120px;border:3px solid #fff9;border-radius:50%;background:#2b142040}#stick i{position:absolute;left:33px;top:33px;width:48px;height:48px;background:#fffc;border-radius:50%}
+@media(max-width:640px){#tickets{right:98px;left:6px;gap:5px}.tk .d b,.tk .c em{display:none}.tk .d{justify-content:center;padding:2px}.tk .c{padding:0 2px 4px;gap:0}.tk .c img{width:34px;height:34px}#clock{font-size:26px}#coach{top:134px;font-size:16px}#keys{display:none}}
+.tk em{font-style:normal}
+</style>
+<div id="hud" hidden>
+ <div id="tickets"></div>
+ <div id="stats"><div id="clock" class="big">3:00</div><div id="score" class="big">0</div></div>
+ <div id="coach" hidden></div><div id="aim"></div><div id="prompt"></div><div id="say" class="big" role="status"></div>
+ <div id="keys">WASD move, Shift dash, click grab, hold F work, Q toss, P pause, M mute</div>
+ <div id="touch" hidden><div id="stick"><i></i></div><button id="bg">Grab</button><button id="bw">Work</button><button id="bt">Toss</button><button id="bp">Pause</button></div>
+</div>
+
+<style>
+#menu{position:fixed;inset:0;display:flex;overflow:auto;touch-action:auto}
+#card{margin:auto auto auto clamp(0px,5vw,80px);width:min(480px,100%);background:var(--butter);padding:26px 28px;border-radius:18px;box-shadow:0 9px 0 #2b142059}
+#card h1{font-size:clamp(38px,7vw,52px);color:var(--red)}#card p{margin:10px 0 14px}
+#cmds{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:0 0 18px}#cmds dt{font-weight:700;color:#a5231a}#cmds dd{margin:0}
+#shifts{display:grid;gap:9px}#shifts button{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left;background:var(--paper);border-radius:10px;padding:10px 15px;box-shadow:0 4px 0 #2b142033}
+#shifts button:hover{background:#fff}#shifts button:active{transform:translateY(3px);box-shadow:none}#shifts b{font-size:18px;display:block}#shifts small{font-size:14px}
+#shifts button.go{background:var(--red);color:#fff}#shifts svg{width:22px;height:22px;fill:#e2d1b4}#shifts svg.on{fill:#e8890c}#shifts .go svg.on{fill:var(--butter)}#shifts .go svg{fill:#a5231a}.st{flex:none}
+@media(max-width:560px){#menu{padding:12px}#card{margin:auto;padding:20px}}
+</style>
+<main id="menu"><div id="card">
+ <h1 id="mt">Galley Below</h1>
+ <p id="mp">You're the only cook on a submarine, and the crew is hungry. Fill their tickets before they run out.</p>
+ <dl id="cmds"><dt>Move</dt><dd>WASD, with the mouse to look. Shift dashes.</dd><dt>Grab</dt><dd>Click or E. Picks up, puts down, serves.</dd><dt>Work</dt><dd>Hold F. Chops, washes, scrubs, patches leaks.</dd><dt>Toss</dt><dd>Q. Throws an ingredient, even onto a board or into a pot.</dd></dl>
+ <div id="shifts"><button disabled>Loading the galley…</button></div>
+</div></main>
+
+<script src="lib/three.min.js"></script>
+<script>
+{
+/* ============ TUNING: change the game here ============
+Map letters: c counter  B chopping board  S pot  G griddle  D plates  W sink  U dirty returns
+             P serving hatch  T bin  K kelp  R radish  F fish  M mushroom  . floor            */
+const LEVELS=[
+ {name:'Day watch',blurb:'Learn the galley',time:210,goals:[90,180,290],gap:22,patience:90,leaks:0,menu:['slaw','slaw','supper','stew'],coach:true,
+  map:['ccSccScGcGc','K.........c','R.........P','c..BcBc...P','F..cccc...P','M.........U','c.........c','cTcDcWccccc']},
+ {name:'Split galley',blurb:'Toss food over the divider',time:210,goals:[120,230,350],gap:19,patience:85,leaks:50,menu:['slaw','supper','stew','captain'],
+  map:['ccKRccSSGGc','c....c....c','c....B....P','T....c....P','c....B....P','F....c....U','M.........c','ccccDcWcccc']},
+ {name:'Storm watch',blurb:'Full menu, rough seas, more leaks',time:240,goals:[170,310,460],gap:15,patience:78,leaks:27,storm:true,menu:['slaw','supper','stew','captain','captain'],
+  map:['cSSGGGcTccc','c.........K','D..cBcBc..R','W.........c','U..cccBc..F','P.........M','P.........c','Pcccccccccc']}];
+const DISH={
+ slaw:{name:'Kelp slaw',parts:['kelp-cut','radish-cut'],pay:30},
+ supper:{name:'Fish supper',parts:['fish-cooked','kelp-cut'],pay:40},
+ stew:{name:'Mushroom stew',parts:['stew'],pay:50},
+ captain:{name:"Captain's plate",parts:['fish-cooked','mush-cooked','radish-cut'],pay:65}};
+const POT={mush:2,radish:1}, T={chop:1.5,wash:1.8,scrub:2,patch:1.8,fry:7,fryBurn:10,simmer:9,simmerBurn:14};
+const SPEED=3.7, REACH=2.1, PLATES=5;
+/* ====================================================== */
+const $=id=>document.getElementById(id), NAME={kelp:'kelp',radish:'radish',fish:'fish',mush:'mushroom'};
+const CRATE={K:'kelp',R:'radish',F:'fish',M:'mush'}, calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const CS=1.2,TOP=.95,EYE=1.62, clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rnd=a=>a[Math.random()*a.length|0];
+if(!self.THREE){$('shifts').innerHTML='<p>The 3D library did not load. Check the connection and reload the page.</p>';throw Error('three missing')}
+const V3=THREE.Vector3;
+let renderer;
+try{renderer=new THREE.WebGLRenderer({canvas:$('view'),antialias:true})}catch(e){$('shifts').innerHTML='<p>This browser has 3D graphics (WebGL) turned off, so the game cannot start.</p>';throw e}
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const cam=new THREE.PerspectiveCamera(72,1,.05,60);cam.rotation.order='YXZ';
+
+/* ---------- shapes ---------- */
+const mats={},geos={};
+const mat=(c,o)=>mats[c+(o?JSON.stringify(o):'')]??=new THREE.MeshStandardMaterial({color:c,roughness:.65,...o});
+const geo=(k,...a)=>geos[k+a]??=new THREE[k+'Geometry'](...a);
+function mesh(p,g,m,x=0,y=0,z=0,sx=1,sy=sx,sz=sx){const o=new THREE.Mesh(g,typeof m=='object'?m:mat(m));o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.castShadow=o.receiveShadow=true;p.add(o);return o}
+const box=(p,c,w,h,d,x,y,z)=>mesh(p,geo('Box',1,1,1),c,x,y,z,w,h,d);
+const ball=(p,c,r,x,y,z,sy=1,sz=1)=>mesh(p,geo('Sphere',1,18,12),c,x,y,z,r,r*sy,r*sz);
+const cyl=(p,c,r,h,x,y,z,n=22)=>mesh(p,geo('Cylinder',1,1,1,n),c,x,y,z,r,h,r);
+const cone=(p,c,r,h,x,y,z)=>mesh(p,geo('Cone',1,1,14),c,x,y,z,r,h,r);
+
+function foodMesh(kind,st){const g=new THREE.Group(),b=st=='burnt',k=c=>b?'#241c1c':c;
+ if(kind=='stew'){cyl(g,'#e2682c',.17,.03,0,.05,0);for(let i=0;i<5;i++)ball(g,i%2?'#e9c9a0':'#ef7f9d',.035,Math.cos(i*1.3)*.09,.07,Math.sin(i*1.3)*.09,.6)}
+ else if(kind=='kelp'){if(st=='raw')for(let i=0;i<5;i++){const l=ball(g,i%2?'#2f8f3e':'#4bb04a',.19,(i-2)*.055,.09+i%2*.03,0,.16,.3);l.rotation.set(.3*i,1.3+i*.16,.2)}
+  else for(let i=0;i<13;i++){const l=box(g,i%2?'#3c9e42':'#6cc455',.09,.018,.03,Math.cos(i*2.4)*.013*i*.7,.03+(13-i)*.007,Math.sin(i*2.4)*.009*i);l.rotation.y=i*1.7}}
+ else if(kind=='radish'){if(st=='raw'){ball(g,'#e8437a',.13,0,.13,0,.95);const t=cone(g,'#fff1f4',.05,.14,.15,.1,0);t.rotation.z=-1.7;for(let i=-1;i<2;i++){const l=ball(g,'#56ab45',.1,-.17,.17,i*.05,.3,.45);l.rotation.z=-.5}}
+  else for(let i=0;i<5;i++){const s=new THREE.Group();cyl(s,'#e8437a',.075,.018,0,0,0);cyl(s,'#fff4f5',.062,.021,0,.001,0);s.position.set((i-2)*.06,.035+i*.012,(i%2-.5)*.07);s.rotation.z=.25;g.add(s)}}
+ else if(kind=='fish'){if(st=='raw'){ball(g,'#7d6bd6',.2,0,.1,0,.42,.38);ball(g,'#d9d2ff',.17,.01,.075,0,.35,.36);const t=cone(g,'#5a48b8',.1,.14,-.23,.1,0);t.rotation.z=-1.57;t.scale.z=.03;const f=cone(g,'#5a48b8',.07,.1,0,.2,0);f.scale.z=.02;for(const z of[-1,1]){ball(g,'#fff',.027,.13,.125,z*.052);ball(g,'#221',.014,.142,.13,z*.071)}}
+  else{const c=k(st=='cooked'?'#d98a32':'#ffb199');ball(g,c,.18,0,.05,0,.27,.55);for(let i=-2;i<3;i++){const s=box(g,k(st=='cooked'?'#8a4517':'#ffd9cb'),.014,.012,.15-Math.abs(i)*.025,i*.06,.093-Math.abs(i)*.008,0);s.rotation.y=.3}}}
+ else if(kind=='mush'){if(st=='raw'){cyl(g,'#f6e5c8',.055,.14,0,.07,0);ball(g,'#c4703d',.14,0,.14,0,.65);for(let i=0;i<4;i++)ball(g,'#f9dcb5',.024,Math.cos(i*1.6)*.08,.21,Math.sin(i*1.6)*.08,.5)}
+  else for(let i=0;i<4;i++){const s=new THREE.Group();ball(s,k(st=='cooked'?'#9a5220':'#d9986a'),.075,0,.02,0,.2,.6);box(s,k(st=='cooked'?'#d79a55':'#f9ead2'),.035,.022,.07,0,.02,.05);s.position.set((i-1.5)*.08,.02+i*.008,(i%2-.5)*.08);s.rotation.y=i;g.add(s)}}
+ return g}
+function itemMesh(it){const g=new THREE.Group();
+ if(it.kind=='dirty'){for(let i=0;i<it.n;i++){cyl(g,'#e9e2d3',.21,.025,0,.02+i*.035,0);ball(g,'#8a5a34',.07,.05,.03+i*.035,.03,.2)}return g}
+ if(it.kind=='plate'){const soup=it.food[0]=='stew';cyl(g,'#ffffff',.22,.025,0,.015,0);cyl(g,'#0f8b9c',.185,.027,0,.0165,0);cyl(g,'#ffffff',.17,.029,0,.018,0);if(soup)cyl(g,'#ffffff',.19,.05,0,.035,0);
+  it.food.forEach((f,i)=>{const[a,b]=f.split('-'),m=foodMesh(a,b),n=it.food.length;if(!soup){m.scale.setScalar(n>1?.72:.9);const q=i/n*6.28+.6;if(n>1)m.position.set(Math.cos(q)*.085,0,Math.sin(q)*.085)}m.position.y=.025;g.add(m)});return g}
+ g.add(foodMesh(it.kind,it.st));return g}
+
+/* ---------- ticket icons, rendered from the same models ---------- */
+const ICON={};
+{const s=new THREE.Scene(),c=new THREE.PerspectiveCamera(30,1,.1,5);c.position.set(.25,.85,.8);c.lookAt(0,.05,0);s.add(new THREE.HemisphereLight('#fff','#e8c8b0',2.6));const l=new THREE.DirectionalLight('#fff',2);l.position.set(1,2,1);s.add(l);
+ renderer.setClearColor(0,0);renderer.setPixelRatio(1);renderer.setSize(112,112,false);
+ const shot=(k,it,z)=>{const m=itemMesh(it);c.zoom=z;c.updateProjectionMatrix();s.add(m);renderer.render(s,c);ICON[k]=renderer.domElement.toDataURL();s.remove(m)};
+ for(const k in DISH)shot(k,{kind:'plate',food:DISH[k].parts},1.25);
+ for(const f of['kelp-cut','radish-cut','fish-cooked','mush-cooked','mush-cut']){const[a,b]=f.split('-');shot(f,{kind:a,st:b},1.75)}
+ renderer.setClearColor('#0b5f70',1)}
+const HOW={'kelp-cut':'Chop','radish-cut':'Chop','fish-cooked':'Chop, fry','mush-cooked':'Chop, fry'};
+
+/* ---------- canvas textures ---------- */
+function tex(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');f(x,w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.ctx=x;return t}
+const floorTex=tex(256,256,(x)=>{for(let i=0;i<4;i++)for(let j=0;j<4;j++){x.fillStyle=(i+j)%2?'#fff0d8':'#e79a8c';x.fillRect(i*64,j*64,64,64);x.strokeStyle='#b9695e55';x.strokeRect(i*64,j*64,64,64)}});floorTex.wrapS=floorTex.wrapT=THREE.RepeatWrapping;
+const seaTex=tex(128,128,()=>{}),swim=[0,1,2,3].map(i=>({x:Math.random()*200,y:30+i*22,v:8+i*5,c:['#ff9f80','#ffe08a','#c7f1ee','#ff7fa3'][i]}));
+function drawSea(dt,t){const x=seaTex.ctx,g=x.createLinearGradient(0,0,0,128);g.addColorStop(0,'#46c9cf');g.addColorStop(1,'#08596c');x.fillStyle=g;x.fillRect(0,0,128,128);
+ for(const f of swim){f.x+=f.v*dt;if(f.x>150)f.x=-20;const y=f.y+Math.sin(t+f.v)*4;x.fillStyle=f.c;x.beginPath();x.ellipse(f.x,y,9,5,0,0,7);x.fill();x.beginPath();x.moveTo(f.x-7,y);x.lineTo(f.x-15,y-5);x.lineTo(f.x-15,y+5);x.fill()}
+ x.fillStyle='#ffffff88';for(let i=0;i<7;i++){x.beginPath();x.arc(i*19+8,128-(t*14+i*37)%140,1.5+i%3,0,7);x.fill()}seaTex.needsUpdate=true}
+drawSea(0,0);
+const signs={};
+const sign=t=>signs[t]??=new THREE.SpriteMaterial({map:tex(256,64,(x)=>{x.fillStyle='#2b1420';x.beginPath();x.roundRect(4,4,248,56,16);x.fill();x.fillStyle='#ffd873';x.font='700 34px Barlow,"Segoe UI",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(t,128,34)}),depthWrite:false});
+
+/* ---------- world ---------- */
+let G=null,scene,W,H,stations,grid,passes,passDir,water,arrow,bars=[],lamp;
+const SIGN={S:'Pot',G:'Griddle',D:'Plates',W:'Sink',U:'Dirty plates',P:'Serve here',T:'Bin',B:'Chop',K:'Kelp',R:'Radish',F:'Fish',M:'Mushroom'};
+const cx=i=>(i+.5)*CS, at=(x,z)=>grid[Math.floor(z/CS)]?.[Math.floor(x/CS)];
+function build(L){scene=new THREE.Scene();scene.fog=new THREE.Fog('#d98f5c',14,34);scene.add(cam);W=L.map[0].length;H=L.map.length;stations=[];passes=[];bars=[];
+ const w=W*CS,d=H*CS;
+ scene.add(new THREE.HemisphereLight('#fff8ea','#f0b79a',2.9));
+ const sun=new THREE.DirectionalLight('#fff0d0',1.9);sun.position.set(w*.35,8,d*.3);sun.target.position.set(w*.55,0,d*.6);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);Object.assign(sun.shadow.camera,{left:-10,right:10,top:9,bottom:-9,far:20});sun.shadow.bias=-.0008;sun.shadow.normalBias=.03;scene.add(sun,sun.target);
+ floorTex.repeat.set(W/2,H/2);const fl=mesh(scene,geo('Plane',1,1),new THREE.MeshStandardMaterial({map:floorTex,roughness:.45}),w/2,0,d/2,w,d,1);fl.rotation.x=-Math.PI/2;
+ const ceil=mesh(scene,geo('Plane',1,1),mat('#f7cf7a',{emissive:'#a8742a'}),w/2,3.1,d/2,w,d,1);ceil.rotation.x=Math.PI/2;ceil.castShadow=false;
+ for(let i=0;i<3;i++){const p=cyl(scene,['#d63a2f','#cfd6d6','#b87333'][i],.07,w,w/2,2.92,d*(.25+i*.22));p.rotation.z=Math.PI/2;p.castShadow=false}
+ lamp=[];for(const f of[.27,.73]){const q=new THREE.Group();q.position.set(w*f,3.1,d/2);cyl(q,'#2b1420',.012,.5,0,-.25,0);const s=cone(q,'#d63a2f',.3,.25,0,-.58,0);s.castShadow=false;const b=ball(q,new THREE.MeshBasicMaterial({color:'#fff6cf'}),.1,0,-.7,0);b.castShadow=false;scene.add(q);lamp.push(q)}
+ grid=L.map.map((r,z)=>[...r].map((t,x)=>{if(t=='.')return null;const s={t,x,z,item:null,p:0,g:new THREE.Group()};if(t=='S')s.pot={mush:0,radish:0};if(t=='D')s.n=PLATES;if(t=='W')s.n=s.dirty=0;if(t=='U')s.n=0;stations.push(s);if(t=='P')passes.push(s);return s}));
+ passDir=passes[0].x==0?-1:1;
+ for(const s of stations){const g=s.g;g.position.set(cx(s.x),0,cx(s.z));scene.add(g);
+  box(g,'#7b1f22',CS-.1,.1,CS-.1,0,.05,0);box(g,'#d63a2f',CS-.02,.76,CS-.02,0,.48,0);box(g,mat('#d9dfdf',{metalness:.35,roughness:.35}),CS,.08,CS,0,TOP-.04,0);
+  for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]])if(grid[s.z+dz]?.[s.x+dx]===null){const f=new THREE.Group();box(f,'#e9584b',CS*.8,.58,.03,0,.48,CS/2);box(f,'#ffd873',.34,.045,.05,0,.7,CS/2+.03);f.rotation.y=Math.atan2(dx,dz);g.add(f)}
+  if(s.t=='B'){box(g,'#c98b4e',.84,.05,.62,0,TOP+.025,0);box(g,'#a96d36',.84,.052,.05,0,TOP+.025,.24);const k=box(g,mat('#eef3f3',{metalness:.6,roughness:.25}),.3,.012,.07,.1,TOP+.06,-.24);box(g,'#2b1420',.15,.03,.045,-.12,TOP+.062,-.24)}
+  if(s.t=='S'){cyl(g,'#33252c',.4,.03,0,TOP+.015,0);cyl(g,'#ff7a3d',.32,.032,0,TOP+.017,0);const pm=mat('#0f8b9c',{side:2,metalness:.2});mesh(g,geo('Cylinder',1,.92,1,26,1,true),pm,0,TOP+.19,0,.34,.32,.34);cyl(g,'#0a6876',.31,.02,0,TOP+.05,0);for(const x of[-1,1])box(g,'#ffd873',.12,.05,.14,x*.38,TOP+.27,0);s.soup=cyl(g,new THREE.MeshStandardMaterial({color:'#e2682c'}),.32,.02,0,TOP+.1,0);s.soup.visible=false}
+  if(s.t=='G'){box(g,'#3a2b32',.96,.07,.8,0,TOP+.035,0);for(let i=-4;i<5;i++)box(g,'#5b4850',.03,.012,.74,i*.1,TOP+.075,0);box(g,'#ffd873',.2,.04,.05,0,TOP-.02,.5)}
+  if(s.t=='W'){box(g,'#8fa3a6',.86,.02,.7,0,TOP+.005,0);box(g,mat('#4cc4d4',{roughness:.1}),.76,.02,.6,0,TOP+.012,0);cyl(g,'#cfd6d6',.035,.4,0,TOP+.2,-.42);const q=cyl(g,'#cfd6d6',.03,.3,0,TOP+.39,-.29);q.rotation.x=1.57}
+  if(s.t=='T'){cyl(g,'#2b1420',.36,.02,0,TOP+.01,0);mesh(g,geo('Torus',1,.12,10,28),'#ffd873',0,TOP+.02,0,.37).rotation.x=1.57}
+  if(s.t=='P'){box(g,'#ffd873',.9,.03,.9,0,TOP+.015,0);cyl(g,mat('#e8ecec',{metalness:.4}),.3,.02,0,TOP+.04,0)}
+  if(CRATE[s.t]){for(const[a,b,e,f]of[[0,.42,.96,.05],[0,-.42,.96,.05],[.46,0,.05,.88],[-.46,0,.05,.88]])box(g,'#c98b4e',e,.24,f,a,TOP+.12,b);for(let i=0;i<6;i++){const m=foodMesh(CRATE[s.t],'raw');m.position.set((i%3-1)*.27,TOP+.05,(i>2?.18:-.18));m.rotation.y=i*1.3;m.scale.setScalar(1.15);g.add(m)}}
+  if(SIGN[s.t]){const l=new THREE.Sprite(sign(SIGN[s.t]));l.scale.set(.74,.185,1);l.position.y=1.72;g.add(l);s.sign=l}
+  s.vis=new THREE.Group();s.vis.position.y=TOP+(s.t=='B'?.05:s.t=='G'?.08:s.t=='P'?.05:s.t=='S'?.12:0);g.add(s.vis);
+  const b=new THREE.Group();const bk=mesh(b,geo('Plane',1,1),new THREE.MeshBasicMaterial({color:'#2b1420'}),0,0,0,.62,.13,1);const fg=mesh(b,geo('Plane',1,1),new THREE.MeshBasicMaterial({color:'#fff'}),0,0,.005,.56,.07,1);bk.castShadow=fg.castShadow=false;b.position.y=1.46;b.visible=false;b.fg=fg;g.add(b);s.bar=b}
+ // hull walls, one panel per edge cell
+ const wall=(x,z,ry,s,i)=>{const p=new THREE.Group();p.position.set(x,0,z);p.rotation.y=ry;scene.add(p);
+  if(s?.t=='P'){box(p,'#ffd873',CS,.92,.1,0,.46,-.05);box(p,'#ffd873',CS,.75,.1,0,2.73,-.05);box(p,'#d63a2f',CS,.1,.2,0,2.36,0);return}
+  box(p,'#ffd873',CS,3.1,.1,0,1.55,-.05);box(p,'#f0b545',CS,.12,.13,0,1.12,-.02);for(const y of[1.35,2.85])ball(p,'#d99a2e',.025,CS/2-.08,y,.01);
+  if(i%3==1){const o=mesh(p,geo('Circle',1,30),new THREE.MeshBasicMaterial({map:seaTex}),0,2.2,.012,.38);o.castShadow=false;mesh(p,geo('Torus',1,.13,10,30),mat('#c77b3a',{metalness:.5,roughness:.35}),0,2.2,.02,.4);for(let k=0;k<8;k++)ball(p,'#8a4f20',.022,Math.cos(k*.785)*.4,2.2+Math.sin(k*.785)*.4,.07)}};
+ for(let i=0;i<W;i++){wall(cx(i),0,0,null,i);wall(cx(i),d,Math.PI,null,i)}
+ for(let i=0;i<H;i++){wall(0,cx(i),Math.PI/2,grid[i][0],i);wall(w,cx(i),-Math.PI/2,grid[i][W-1],i)}
+ // mess room beyond the hatch
+ const mx=passDir>0?w:0,mz=(passes[0].z+passes.at(-1).z+1)/2*CS;box(scene,'#b8506a',.1,4,8,mx+passDir*3,1.5,mz);box(scene,'#8c3550',3,.1,8,mx+passDir*1.6,-.05,mz);box(scene,'#e07a8c',.12,.5,8,mx+passDir*2.9,.9,mz);
+ const pl=new THREE.PointLight('#ffd9b0',9,7);pl.position.set(mx+passDir*1,2.6,mz);scene.add(pl);
+ water=mesh(scene,geo('Plane',1,1),new THREE.MeshStandardMaterial({color:'#2fb6c8',transparent:true,opacity:.55,roughness:.08,depthWrite:false}),w/2,-.05,d/2,w,d,1);water.rotation.x=-Math.PI/2;water.castShadow=false;
+ arrow=new THREE.Group();const a=cone(arrow,new THREE.MeshBasicMaterial({color:'#ff3f6e'}),.17,.36,0,0,0);a.rotation.x=Math.PI;a.castShadow=false;arrow.visible=false;scene.add(arrow)}
+
+/* crew: original deep-sea shipmates */
+function crewMesh(i){const g=new THREE.Group(),c=['#5fc9c1','#f08a4b','#a98be0','#f2c53d','#ef6f91'][i%5],suit=['#d63a2f','#fffaf0','#0f8b9c'][i%3];
+ cyl(g,suit,.27,.7,0,.75,0);ball(g,suit,.29,0,1.08,0,.6);mesh(g,geo('Torus',1,.2,10,24),'#ffd873',0,1.17,0,.24).rotation.x=1.57;ball(g,c,.3,0,1.45,0,.92);
+ const n=1+i%3;for(let k=0;k<n;k++){const x=(k-(n-1)/2)*.2;ball(g,'#fff',n==1?.13:.09,x,1.53,.24);ball(g,'#2b1420',n==1?.06:.042,x,1.53,.24+(n==1?.1:.065))}
+ g.mouth=box(g,'#6b1f33',.15,.035,.03,0,1.35,.285);
+ if(i%3==0){const s=cyl(g,c,.018,.3,0,1.85,.05);s.rotation.x=.4;ball(g,new THREE.MeshBasicMaterial({color:'#fff3a8'}),.07,0,2,.13)}
+ else if(i%3==1)for(const x of[-1,1]){const f=cone(g,c,.12,.28,x*.32,1.5,0);f.rotation.z=-x*1.2;f.scale.z=.03}
+ else for(let k=-2;k<3;k++)ball(g,c,.06,k*.09,1.74-Math.abs(k)*.03,0,1.5);
+ return g}
+
+/* ---------- sound: small synth, no samples ---------- */
+let AC,master,mute=false,beat=0,nextBeat=0;
+function initAudio(){if(AC){AC.resume();return}try{AC=new AudioContext;master=AC.createGain();master.gain.value=.5;master.connect(AC.destination)}catch(e){}}
+function tone(f,d=.1,type='sine',v=.2,to=f,when=0){if(!AC||mute)return;const t=AC.currentTime+when,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,to),t+d);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(master);o.start(t);o.stop(t+d+.02)}
+let nbuf;function noise(d=.06,v=.2,f=1800){if(!AC||mute)return;if(!nbuf){nbuf=AC.createBuffer(1,AC.sampleRate/2,AC.sampleRate);const a=nbuf.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=Math.random()*2-1}const s=AC.createBufferSource(),q=AC.createBiquadFilter(),g=AC.createGain(),t=AC.currentTime;s.buffer=nbuf;q.type='bandpass';q.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);s.connect(q).connect(g).connect(master);s.start(t);s.stop(t+d)}
+const sfx={grab(){tone(420,.07,'triangle',.25,620)},put(){tone(240,.08,'triangle',.3,150)},no(){tone(170,.12,'square',.07,120)},chop(){noise(.05,.5,2400);tone(190,.04,'square',.07)},done(){tone(660,.09,'triangle',.25);tone(990,.14,'triangle',.25,990,.08)},serve(){[523,659,784,1047].forEach((f,i)=>tone(f,.16,'triangle',.25,f,i*.07))},fail(){tone(300,.35,'sawtooth',.1,110)},toss(){noise(.16,.2,900)},warn(){tone(1250,.07,'square',.06)},leak(){noise(.45,.4,500)}};
+function music(){if(!AC||mute||G?.mode!='play')return;const step=60/(G.time<30?150:122)/2;if(nextBeat<AC.currentTime)nextBeat=AC.currentTime+.03;
+ while(nextBeat<AC.currentTime+.15){const w=nextBeat-AC.currentTime,b=beat%32,root=[110,130.8,98,123.5][b>>3];if(b%4==0||b%8==3)tone(root,.17,'triangle',.2,root,w);if(b%4==2)tone(root*3,.06,'square',.018,root*3,w);const m=[0,,4,,7,,4,9,,7,,4,,2,,,0,,4,7,,12,,9,,7,4,,2,,4,][b];if(m!=null)tone(root*4*2**(m/12),.1,'sine',.05,root*4*2**(m/12),w);beat++;nextBeat+=step}}
+
+/* ---------- rules ---------- */
+const foodId=i=>i.kind+'-'+i.st;
+function canPlate(p,it){if(!p||p.kind!='plate'||!it||!it.st)return false;const f=foodId(it);return !!HOW[f]&&p.food[0]!='stew'&&!p.food.includes(f)&&p.food.length<3}
+const label=i=>i.kind=='plate'?(i.food.length?'plate of food':'plate'):i.kind=='dirty'?'dirty plates':({cut:'chopped ',cooked:'fried ',burnt:'burnt ',raw:''})[i.st]+NAME[i.kind];
+// What Grab would do at station s while holding h: {t:text, f:()=>newHeld} or {no:reason} or null
+function action(s,h){const t=s.t;
+ if(CRATE[t]){const k=CRATE[t];if(!h)return{t:'Take '+NAME[k],f:()=>({kind:k,st:'raw',p:0})};if(h.kind==k&&h.st=='raw')return{t:'Put it back',f:()=>null};return{no:'Hands full'}}
+ if(t=='c'||t=='B'){const i=s.item;
+  if(!h)return i&&{t:'Take '+label(i),f:()=>(s.item=null,i)};
+  if(!i)return{t:'Put down '+label(h),f:()=>(s.item=h,null)};
+  if(canPlate(i,h))return{t:'Add to the plate',f:()=>(i.food.push(foodId(h)),null)};
+  if(canPlate(h,i))return{t:'Scoop onto your plate',f:()=>(h.food.push(foodId(i)),s.item=null,h)};
+  return{no:'No room here'}}
+ if(t=='S'){const p=s.pot,full=p.mush+p.radish==3;
+  if(s.burnt)return{no:'Burnt. Scrub it out first'};
+  if(h?.st=='cut'&&POT[h.kind])return p[h.kind]<POT[h.kind]?{t:'Drop '+NAME[h.kind]+' in the pot',f:()=>(p[h.kind]++,null)}:{no:'Enough '+NAME[h.kind]+' already'};
+  if(h?.kind=='plate'&&s.ready)return h.food.length?{no:'Stew needs an empty plate'}:{t:'Ladle out the stew',f:()=>(h.food.push('stew'),s.pot={mush:0,radish:0},s.ready=false,s.p=0,h)};
+  if(h?.st=='raw'&&POT[h.kind])return{no:'Chop it first'};
+  return{no:s.ready?'Bring a clean plate':full?'Simmering':`Needs ${POT.mush-p.mush} chopped mushroom, ${POT.radish-p.radish} chopped radish`}}
+ if(t=='G'){const i=s.item;
+  if(!h)return i?{t:'Take '+label(i),f:()=>(s.item=null,s.p=0,i)}:{no:'Fries chopped fish or mushroom'};
+  if(!i)return h.st=='cut'&&(h.kind=='fish'||h.kind=='mush')?{t:'Fry '+NAME[h.kind],f:()=>(s.item=h,s.p=0,null)}:{no:h.st=='raw'?'Chop it first':'That does not fry'};
+  if(canPlate(h,i))return{t:'Slide onto your plate',f:()=>(h.food.push(foodId(i)),s.item=null,s.p=0,h)};
+  return{no:'Griddle is busy'}}
+ if(t=='D'){if(!h)return s.n?{t:'Take a plate',f:()=>(s.n--,{kind:'plate',food:[]})}:{no:'No clean plates. Wash some'};
+  if(h.kind=='plate'&&!h.food.length)return{t:'Put the plate back',f:()=>(s.n++,null)};
+  const p={kind:'plate',food:[]};if(s.n&&canPlate(p,h))return{t:'Plate it up',f:()=>(s.n--,p.food.push(foodId(h)),p)};return{no:'Hands full'}}
+ if(t=='W'){if(h?.kind=='dirty')return{t:'Drop in the sink',f:()=>(s.dirty+=h.n,null)};if(!h)return s.n?{t:'Take a clean plate',f:()=>(s.n--,{kind:'plate',food:[]})}:s.dirty?null:{no:'Bring dirty plates here'};
+  const p={kind:'plate',food:[]};if(s.n&&canPlate(p,h))return{t:'Plate it up',f:()=>(s.n--,p.food.push(foodId(h)),p)};return{no:'Only plates go in the sink'}}
+ if(t=='U')return !h?s.n?{t:'Take dirty plates',f:()=>{const n=s.n;s.n=0;return{kind:'dirty',n}}}:{no:'Used plates come back here'}:{no:'Hands full'};
+ if(t=='T'){if(!h)return null;if(h.kind=='dirty'||h.kind=='plate'&&!h.food.length)return{no:'Keep the plates'};return{t:h.kind=='plate'?'Scrape the plate':'Bin it',f:()=>h.kind=='plate'?(h.food=[],h):null}}
+ if(t=='P'){if(h?.kind!='plate'||!h.food.length)return{no:'Serve finished plates here'};
+  const o=G.orders.find(o=>{const p=DISH[o.d].parts;return p.length==h.food.length&&p.every(x=>h.food.includes(x))});
+  return o?{t:'Serve '+DISH[o.d].name,f:()=>(serve(o),null)}:{no:'No ticket matches this plate'}}}
+function work(s){ // what Work would do here
+ if(s.t=='B'&&s.item?.st=='raw')return{t:'Chop',d:T.chop,o:s.item,f(){s.item={kind:s.item.kind,st:'cut'}}};
+ if(s.t=='W'&&s.dirty)return{t:'Wash',d:T.wash,o:s,f(){s.p=0;s.dirty--;s.n++}};
+ if(s.t=='S'&&s.burnt)return{t:'Scrub the pot',d:T.scrub,o:s,f(){s.p=0;s.burnt=false;s.pot={mush:0,radish:0}}}}
+function serve(o){const tip=Math.round(20*o.left/o.max);G.streak++;const pay=DISH[o.d].pay+tip+Math.min(G.streak-1,4)*5;G.score+=pay;G.served++;G.orders.splice(G.orders.indexOf(o),1);dropCrew(o,true);G.returns.push(7);say(`+${pay}${G.streak>1?`, ${G.streak} in a row`:''}`);sfx.serve()}
+function dropCrew(o,happy){o.crew.happy=happy;o.crew.bye=1.2;G.leaving.push(o.crew)}
+function addOrder(d){const c=crewMesh(G.nCrew++);scene.add(c);const w=passDir>0?W*CS:0;c.position.set(w+passDir*2.4,0,passes[0].z*CS);c.rotation.y=-passDir*Math.PI/2;const max=G.L.patience+(G.coach?90:0);G.orders.push({d,left:max,max,crew:c});tone(880,.12,'sine',.15);tone(1175,.2,'sine',.15,1175,.1)}
+let sayT=0;function say(t){$('say').textContent=t;$('say').style.opacity=1;sayT=1.5}
+
+/* ---------- shift ---------- */
+const P={x:0,z:0,yaw:0,pitch:0,vx:0,vz:0,dash:0,bob:0},keys={};let locked=false,target=null,hand,handSig='',swing=0;
+hand=new THREE.Group();cam.add(hand);const gl=[-1,1].map(s=>{const g=new THREE.Group();ball(g,'#fffaf0',.075,0,0,0,.8,1.2);ball(g,'#fffaf0',.032,-s*.06,.03,-.03,1,1.6);const c=cyl(g,'#d63a2f',.066,.3,s*.05,-.07,.19);c.rotation.x=1.25;c.rotation.z=s*.25;hand.add(g);g.s=s;g.traverse(o=>o.castShadow=false);return g});const heldG=new THREE.Group();hand.add(heldG);
+function start(i){initAudio();const L=LEVELS[i];build(L);G={L,i,mode:'play',time:L.time,score:0,served:0,missed:0,streak:0,orders:[],leaving:[],returns:[],loose:[],leaks:[],held:null,next:0,nextLeak:L.leaks*.7||1e9,water:0,nCrew:Math.random()*5|0,coach:L.coach?1:0,t:0};
+ let f=stations.find(s=>s.t=='D'),c=[Math.floor(W/2),H-2];for(let x=0;x<W;x++)if(!grid[H-2][x]&&Math.abs(x-W/2)<Math.abs(c[0]-W/2)+.1)c[0]=x;P.x=cx(c[0]);P.z=cx(c[1]);P.yaw=.25;P.pitch=-.18;P.vx=P.vz=0;
+ $('menu').hidden=true;$('hud').hidden=false;$('coach').hidden=!G.coach;sayT=0;$('say').style.opacity=0;for(const k in keys)keys[k]=false;lock();resize()}
+let touch=matchMedia('(pointer:coarse)').matches;
+function lock(){if(touch)return;try{$('view').requestPointerLock()?.catch?.(()=>{})}catch(e){}}
+document.addEventListener('pointerlockchange',()=>{const was=locked;locked=document.pointerLockElement==$('view');if(was&&!locked&&G?.mode=='play')pause()});
+function pause(){if(G?.mode!='play')return;G.mode='pause';for(const k in keys)keys[k]=false;document.exitPointerLock?.();menu('Paused',`${G.L.name}, ${G.score} points so far.`)}
+function resume(){G.mode='play';$('menu').hidden=true;$('hud').hidden=false;initAudio();lock()}
+let best={};try{best=JSON.parse(localStorage.getItem('galley-best'))||{}}catch(e){}
+const stars=(L,s)=>L.goals.filter(g=>s>=g).length, starSvg=n=>'<span class="st" aria-label="'+n+' of 3 stars">'+[0,1,2].map(i=>`<svg viewBox="0 0 24 24" class="${i<n?'on':''}"><path d="M12 1l3.3 7.2 7.7.8-5.8 5.2 1.7 7.8L12 18l-6.900 4 1.700-7.800L1 9l7.700-.8z"/></svg>`).join('')+'</span>';
+function menu(t,p){$('mt').textContent=t;$('mp').textContent=p;$('menu').hidden=false;$('hud').hidden=true;const pz=G?.mode=='pause';
+ $('shifts').innerHTML=(pz?'<button class="go" data-r="1"><b>Keep cooking</b></button>':'')+LEVELS.map((L,i)=>`<button data-i="${i}" class="${!pz&&i==(G?.mode=='over'?Math.min(2,G.i+(stars(G.L,G.score)?1:0)):0)?'go':''}"><span><b>${pz&&i==G.i?'Restart: ':''}${L.name}</b><small>${L.blurb}${best[i]?'. Best '+best[i]:''}</small></span>${starSvg(stars(L,best[i]||0))}</button>`).join('')}
+$('shifts').onclick=e=>{const b=e.target.closest('button');if(!b)return;b.dataset.r?resume():start(+b.dataset.i)};
+function finish(){G.mode='over';document.exitPointerLock?.();const n=stars(G.L,G.score);if(G.score>(best[G.i]||0)){best[G.i]=G.score;try{localStorage.setItem('galley-best',JSON.stringify(best))}catch(e){}}
+ menu(['Shift over','One star','Two stars','Three stars'][n],`${G.score} points: ${G.served} served, ${G.missed} missed. ${n<3?`${G.L.goals[n]-G.score} more for ${n?'another':'the first'} star.`:'The whole crew is fed.'}`);n?sfx.serve():sfx.fail()}
+
+/* ---------- input ---------- */
+const KEY={KeyW:'f',KeyS:'b',KeyA:'l',KeyD:'r',ArrowUp:'lu',ArrowDown:'ld',ArrowLeft:'ll',ArrowRight:'lr',KeyF:'work',ShiftLeft:'dash',ShiftRight:'dash'};
+addEventListener('keydown',e=>{if(G?.mode!='play'){if(e.code=='KeyP'&&G?.mode=='pause')resume();return}const k=KEY[e.code];if(k){keys[k]=true;e.preventDefault()}if(e.repeat)return;if(e.code=='KeyE'||e.code=='Space'){grab();e.preventDefault()}if(e.code=='KeyQ')toss();if(e.code=='KeyP')pause();if(e.code=='KeyM'){mute=!mute;say(mute?'Sound off':'Sound on')}});
+addEventListener('keyup',e=>{const k=KEY[e.code];if(k)keys[k]=false});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false});document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+const look=(dx,dy,s)=>{P.yaw-=dx*s;P.pitch=clamp(P.pitch-dy*s,-1.35,1.2)};
+const view=$('view');view.oncontextmenu=e=>e.preventDefault();
+let drag=null,stick=null;
+view.addEventListener('pointerdown',e=>{if(G?.mode!='play')return;if(e.pointerType=='touch'){touch=true;$('touch').hidden=false;if(e.clientX<innerWidth*.42&&!stick)stick={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0};else drag={id:e.pointerId,x:e.clientX,y:e.clientY,m:0,touch:1};return}
+ if(locked){if(e.button==2)keys.work=true;else grab();return}drag={id:e.pointerId,x:e.clientX,y:e.clientY,m:0,b:e.button};try{view.setPointerCapture(e.pointerId)}catch(_){}if(e.button==2)keys.work=true});
+addEventListener('pointermove',e=>{if(G?.mode!='play')return;if(locked)return look(clamp(e.movementX,-150,150),clamp(e.movementY,-150,150),.0022);
+ if(stick?.id==e.pointerId){stick.dx=clamp((e.clientX-stick.x)/50,-1,1);stick.dy=clamp((e.clientY-stick.y)/50,-1,1)}
+ else if(drag?.id==e.pointerId){const x=e.clientX-drag.x,y=e.clientY-drag.y;drag.m+=Math.abs(x)+Math.abs(y);look(x,y,.005);drag.x=e.clientX;drag.y=e.clientY}});
+const up=e=>{if(e.button==2)keys.work=false;if(stick?.id==e.pointerId)stick=null;if(drag?.id==e.pointerId){if(!drag.touch&&drag.m<6&&drag.b==0&&e.type=='pointerup'&&G?.mode=='play')grab();drag=null}};addEventListener('pointerup',up);addEventListener('pointercancel',up);
+$('touch').hidden=!touch;if(touch){$('keys').hidden=true;$('cmds').innerHTML='<dt>Move</dt><dd>Drag on the left side, look on the right.</dd><dt>Grab</dt><dd>Picks up, puts down, serves.</dd><dt>Work</dt><dd>Hold to chop, wash, scrub or patch leaks.</dd><dt>Toss</dt><dd>Throws an ingredient, even onto a board.</dd>'}
+$('bg').onpointerdown=()=>grab();$('bt').onpointerdown=()=>toss();$('bp').onclick=pause;$('bw').onpointerdown=()=>keys.work=true;for(const e of['pointerup','pointercancel','pointerleave'])$('bw').addEventListener(e,()=>keys.work=false);
+
+/* ---------- aiming ---------- */
+const fwd=()=>new V3(-Math.sin(P.yaw)*Math.cos(P.pitch),Math.sin(P.pitch),-Math.cos(P.yaw)*Math.cos(P.pitch));
+function findTarget(){const f=fwd(),eye=new V3(P.x,EYE,P.z);let b=null,ba=.24;
+ for(const l of G.loose)if(!l.v){const d=l.m.position.clone().sub(eye);if(Math.hypot(d.x,d.z)<REACH){const a=d.angleTo(f);if(a<ba){ba=a;b={loose:l}}}}
+ for(const l of G.leaks){const d=new V3(l.x,.1,l.z).sub(eye);if(Math.hypot(d.x,d.z)<REACH){const a=d.angleTo(f)*.6;if(a<ba){ba=a;b={leak:l}}}}
+ if(b)return b;const sx=-Math.sin(P.yaw),sz=-Math.cos(P.yaw);for(let r=.2;r<REACH;r+=.06){const s=at(P.x+sx*r,P.z+sz*r);if(s)return{s}}return null}
+function grab(){if(G?.mode!='play')return;target=findTarget();if(!target)return;
+ if(target.loose){if(G.held)return refuse('Hands full');G.held=target.loose.item;scene.remove(target.loose.m);G.loose.splice(G.loose.indexOf(target.loose),1);sfx.grab();return}
+ if(!target.s)return;const a=action(target.s,G.held);if(!a)return;if(a.no)return refuse(a.no);const had=G.held;G.held=a.f();if(target.s.t!='P')(G.held&&!had?sfx.grab:sfx.put)();swing=.15}
+function refuse(t){sfx.no();say(t)}
+function toss(){if(G?.mode!='play'||!G.held)return;if(!G.held.st)return refuse('Plates do not fly');const f=fwd(),m=itemMesh(G.held);m.position.set(P.x+f.x*.35,1.4,P.z+f.z*.35);scene.add(m);let v=new V3(f.x*6.3,f.y*5+2.1,f.z*6.3),bs=.2;
+ // aim assist: lob straight at a board, pot, griddle or plate near the crosshair that can take this item
+ for(const s of stations){const dx=cx(s.x)-P.x,dz=cx(s.z)-P.z,d=Math.hypot(dx,dz);if(d>8||!(s.t=='B'||s.t=='S'||s.t=='G'||s.item?.kind=='plate')||!action(s,G.held)?.f)continue;
+  const a=new V3(dx,TOP-EYE,dz).angleTo(f)+d*.008;if(a<bs){bs=a;const T=.35+d*.09,q=m.position;v=new V3((cx(s.x)-q.x)/T,(TOP+.1-q.y+5.5*T*T)/T,(cx(s.z)-q.z)/T)}}
+ G.loose.push({item:G.held,m,v});G.held=null;sfx.toss();swing=.2}
+function fly(l,dt){const p=l.m.position,v=l.v;v.y-=11*dt;const nx=p.x+v.x*dt,nz=p.z+v.z*dt,out=nx<.1||nz<.1||nx>W*CS-.1||nz>H*CS-.1;
+ if(out){v.x*=-.25;v.z*=-.25}else{p.x=nx;p.z=nz}p.y+=v.y*dt;l.m.rotation.y+=dt*7;
+ const s=at(p.x,p.z);
+ if(s&&p.y<TOP+.12){const a=action(s,l.item),keepPlate=s.t=='D'||s.t=='W';if(a?.f&&!keepPlate&&s.t!='T'){a.f();scene.remove(l.m);G.loose.splice(G.loose.indexOf(l),1);sfx.put();return}
+  let q=null,b=1e9;for(let z=0;z<H;z++)for(let x=0;x<W;x++)if(!grid[z][x]){const d=(cx(x)-p.x)**2+(cx(z)-p.z)**2;if(d<b){b=d;q=[cx(x),cx(z)]}}
+  p.y=TOP+.13;v.set((q[0]-p.x)*1.7,2.4,(q[1]-p.z)*1.7);sfx.put()}
+ else if(!s&&p.y<.02){p.y=.02;l.v=null;l.m.rotation.x=0;noise(.05,.2,300)}}
+
+/* ---------- step ---------- */
+const solid=(x,z)=>{const r=.27;for(const a of[-r,r])for(const b of[-r,r]){const X=x+a,Z=z+b;if(X<0||Z<0||X>W*CS||Z>H*CS||at(X,Z))return true}return false};
+let workT=0,chopT=0,warnT=0;
+function step(dt){G.t+=dt;if(!G.coach)G.time-=dt;if(G.time<=0)return finish();
+ // move
+ if(keys.ll)P.yaw+=2.2*dt;if(keys.lr)P.yaw-=2.2*dt;if(keys.lu)look(0,-1,1.5*dt);if(keys.ld)look(0,1,1.5*dt);
+ let ix=(keys.r?1:0)-(keys.l?1:0)+(stick?.dx||0),iz=(keys.b?1:0)-(keys.f?1:0)+(stick?.dy||0),n=Math.hypot(ix,iz);if(n>1){ix/=n;iz/=n}
+ P.dash-=dt;if(keys.dash&&P.dash<-.55&&n>.1){P.dash=.16;noise(.12,.15,600)}
+ const sp=SPEED*(P.dash>0?2.6:1)*(1-G.water*1.6),c=Math.cos(P.yaw),s=Math.sin(P.yaw),k=1-Math.exp(-dt*13);
+ P.vx+=((ix*c+iz*s)*sp-P.vx)*k;P.vz+=((-ix*s+iz*c)*sp-P.vz)*k;
+ if(!solid(P.x+P.vx*dt,P.z))P.x+=P.vx*dt;else P.vx=0;if(!solid(P.x,P.z+P.vz*dt))P.z+=P.vz*dt;else P.vz=0;P.bob+=Math.hypot(P.vx,P.vz)*dt*2.6;
+ // orders
+ if(G.coach){if(!G.orders.length&&G.served==0)addOrder('slaw')}else{G.next-=dt;if((G.next<=0||!G.orders.length&&G.next<G.L.gap-3)&&G.orders.length<4&&G.time>18){let d;do d=rnd(G.L.menu);while(d==G.last&&Math.random()<.7);G.last=d;addOrder(d);G.next=G.L.gap}}
+ for(const o of[...G.orders]){o.left-=dt;if(o.left<=0){if(G.coach){o.left=o.max;continue}G.orders.splice(G.orders.indexOf(o),1);G.score=Math.max(0,G.score-10);G.missed++;G.streak=0;dropCrew(o,false);say('Ticket expired, -10');sfx.fail()}}
+ G.returns=G.returns.map(r=>r-dt).filter(r=>{if(r<=0){stations.find(s=>s.t=='U').n++;return false}return true});
+ // cooking
+ warnT-=dt;let hot=false;
+ for(const s of stations){
+  if(s.t=='G'&&s.item&&s.item.st!='burnt'){s.p+=dt;if(s.item.st=='cut'&&s.p>=T.fry){s.item={kind:s.item.kind,st:'cooked'};s.p=0;sfx.done()}else if(s.item.st=='cooked'){if(s.p>T.fryBurn*.55)hot=true;if(s.p>=T.fryBurn){s.item={kind:s.item.kind,st:'burnt'};s.p=0;say('Something burned');sfx.fail()}}}
+  if(s.t=='S'&&!s.burnt&&s.pot.mush+s.pot.radish==3){s.p+=dt;if(!s.ready&&s.p>=T.simmer){s.ready=true;s.p=0;sfx.done()}else if(s.ready){if(s.p>T.simmerBurn*.55)hot=true;if(s.p>=T.simmerBurn){s.ready=false;s.burnt=true;s.p=0;say('The stew burned');sfx.fail()}}}}
+ if(hot&&warnT<0){sfx.warn();warnT=.45}
+ // leaks
+ G.nextLeak-=dt;if(G.nextLeak<0&&G.leaks.length<3&&G.time>15){G.nextLeak=G.L.leaks*(.8+Math.random()*.5);let x,z,i=0;do{x=Math.random()*W|0;z=Math.random()*H|0;i++}while(i<200&&(grid[z][x]||Math.hypot(cx(x)-P.x,cx(z)-P.z)<1.5||G.leaks.some(l=>l.i==x&&l.j==z)));const g=new THREE.Group();g.position.set(cx(x),0,cx(z));cyl(g,'#4a2b33',.1,.02,0,.01,0,7);g.d=[];const wm=mat('#8ce6ee',{emissive:'#2a8a96'});for(let k=0;k<12;k++)g.d.push(ball(g,wm,.05,0,0,0));scene.add(g);G.leaks.push({i:x,j:z,x:cx(x),z:cx(z),g,p:0});say('Leak!');sfx.leak()}
+ G.water=clamp(G.water+(G.leaks.length?G.leaks.length*.009:-.05)*dt,0,.3);
+ for(const l of[...G.loose])if(l.v)fly(l,dt);
+ // work
+ target=findTarget();const w=target?.leak?{t:'Patch the leak',d:T.patch,o:target.leak,f(){scene.remove(target.leak.g);G.leaks.splice(G.leaks.indexOf(target.leak),1)}}:target?.s&&work(target.s);
+ workT=0;if(keys.work&&w){workT=1;w.o.p=(w.o.p||0)+dt;chopT-=dt;if(chopT<0){chopT=.17;swing=.15;w.t=='Chop'?sfx.chop():noise(.09,.15,900)}if(w.o.p>=w.d){w.f();sfx.done()}}
+ coach();hud(w)}
+const everywhere=()=>[G.held,...stations.map(s=>s.item)].filter(Boolean);
+function coach(){if(!G.coach){arrow.visible=false;return}const all=everywhere(),pl=all.filter(i=>i.kind=='plate'),plk=pl.some(p=>p.food.includes('kelp-cut')),plr=pl.some(p=>p.food.includes('radish-cut')),h=G.held,has=(k,s)=>all.some(i=>i.kind==k&&i.st==s);let t,to;
+ if(G.served){G.coach=0;$('coach').hidden=true;G.next=2;say('Now for the real thing');return}
+ const need=!plk?'kelp':!plr?'radish':null;
+ if(!need){t='Take the finished plate to the serving hatch.';to='P';if(h?.kind!='plate')to='plate'}
+ else if(has(need,'cut')){t=pl.length?`Bring the plate and the chopped ${need} together. Either one can go in your hands.`:`Carry the chopped ${need} to the plate stack to plate it.`;to=h?.st=='cut'?(pl.length?'plate':'D'):'cut'}
+ else if(has(need,'raw')){const b=h?.kind==need;t=b?`Put the ${need} on a chopping board.`:(touch?'Look at the board and hold Work to chop.':'Look at the board and hold F to chop.');to='B';if(!b){to='raw'}}
+ else if(h){t='Put that down on an empty counter first.';to=null}
+ else{t=`Take ${need} from its crate.`;to=need=='kelp'?'K':'R'}
+ $('coach').textContent=t;const s=to&&stations.filter(s=>to=='plate'?s.item?.kind=='plate':to=='cut'||to=='raw'?s.item?.kind==need&&s.item.st==to:s.t==to&&(to!='B'||!s.item)).sort((a,b)=>(cx(a.x)-P.x)**2+(cx(a.z)-P.z)**2-(cx(b.x)-P.x)**2-(cx(b.z)-P.z)**2)[0];
+ arrow.visible=!!s;if(s)arrow.position.set(cx(s.x),2.1+Math.sin(G.t*5)*.08,cx(s.z))}
+
+/* ---------- hud ---------- */
+let tkSig='',prSig='';
+function hud(w){const m=Math.max(0,Math.ceil(G.time));$('clock').textContent=(m/60|0)+':'+String(m%60).padStart(2,'0');$('score').textContent=G.score;
+ const sig=G.orders.map(o=>o.crew.id).join();if(sig!=tkSig){tkSig=sig;$('tickets').innerHTML=G.orders.map(o=>{const D=DISH[o.d],p=o.d=='stew'?[['mush-cut','2 chopped'],['radish-cut','1 chopped']]:D.parts.map(x=>[x,HOW[x]]);return`<div class="tk"><div class="t"><i></i></div><div class="d"><img alt="${D.name}" src="${ICON[o.d]}"><b>${D.name}</b></div><div class="c">${p.map(([i,t])=>`<span><img alt="" src="${ICON[i]}"><em>${t}</em></span>`).join('')}</div></div>`}).join('')}
+ [...$('tickets').children].forEach((e,i)=>{const o=G.orders[i],r=o.left/o.max;e.firstChild.firstChild.style.width=r*100+'%';e.classList.toggle('low',r<.22)});
+ let h='';const gk=touch?'Grab':'Click',wk=touch?'Hold Work':'Hold F';if(target){const a=target.loose?(G.held?{no:'Hands full'}:{t:'Pick up '+label(target.loose.item)}):target.s?action(target.s,G.held):null;
+  if(w)h+=`<span><b>${wk}</b> ${w.t}</span>`;if(a?.t)h+=`<span><b>${gk}</b> ${a.t}</span>`;else if(a?.no&&!w)h+=`<span class="no">${a.no}</span>`}
+ if(h!=prSig){prSig=h;$('prompt').innerHTML=h;$('aim').className=/<b>/.test(h)?'on':''}}
+
+/* ---------- draw ---------- */
+const sigOf=i=>!i?'':i.kind+(i.st||'')+(i.food||'')+(i.n||'');
+const tmp=new V3();
+function setBar(s,v,c){s.bar.visible=v!=null;if(v==null)return;s.bar.fg.scale.x=Math.max(.001,.56*clamp(v,0,1));s.bar.fg.position.x=-.28*(1-clamp(v,0,1));s.bar.fg.material.color.set(c);s.bar.rotation.y=Math.atan2(cam.position.x-s.g.position.x,cam.position.z-s.g.position.z)}
+function draw(dt,t){
+ for(const s of stations){const it=s.t=='D'||s.t=='W'?s.n||s.dirty?{kind:s.n?'stack':'dirty',n:s.n||s.dirty}:null:s.t=='U'?s.n?{kind:'dirty',n:s.n}:null:s.item,q=s.t=='S'?JSON.stringify(s.pot)+s.ready+s.burnt:sigOf(it);
+  if(q!=s.sig){s.sig=q;s.vis.clear();
+   if(s.t=='S'){const n=s.pot.mush+s.pot.radish;s.soup.visible=n>0||!!s.burnt;s.soup.position.y=TOP+.09+n*.055;s.soup.material.color.set(s.burnt?'#1d1517':s.ready?'#e2682c':'#e9b27a');if(!s.ready&&!s.burnt)for(const k in s.pot)for(let i=0;i<s.pot[k];i++){const m=foodMesh(k,'cut');m.scale.setScalar(.7);m.position.set(k=='radish'?.12:-.1,n*.055-.03,i*.18-.1);s.vis.add(m)}}
+   else if(it?.kind=='stack')for(let i=0;i<it.n;i++){const m=itemMesh({kind:'plate',food:[]});m.position.y=i*.035;s.vis.add(m)}
+   else if(it)s.vis.add(itemMesh(it))}
+  let v=null,c='#46c46a';if(s.t=='B'&&s.item?.p>0)v=s.item.p/T.chop;else if(s.t=='W'&&s.dirty&&s.p>0)v=s.p/T.wash;else if(s.t=='G'&&s.item&&s.item.st!='burnt'){const k=s.item.st=='cooked';v=s.p/(k?T.fryBurn:T.fry);if(k)c='#ff3d2e'}else if(s.t=='S'){if(s.burnt){if(s.p)v=s.p/T.scrub}else if(s.pot.mush+s.pot.radish==3){v=s.p/(s.ready?T.simmerBurn:T.simmer);if(s.ready)c='#ff3d2e'}}
+  setBar(s,v,c);if(s.sign){const d=Math.hypot(s.g.position.x-cam.position.x,s.g.position.z-cam.position.z);const k=clamp(d/3.2,.42,1.15);s.sign.scale.set(.74*k,.185*k,1);s.sign.position.y=s.t=='P'?2.36:1.72;s.bar.scale.setScalar(clamp(d/2.4,.55,1.2))}}
+ if(!G)return;
+ const pz0=passes[0].z*CS+.35,pz1=(passes.at(-1).z+1)*CS-.35,wx=passDir>0?W*CS:0;
+ G.orders.forEach((o,i)=>{const c=o.crew,n=Math.max(G.orders.length-1,1),r=o.left/o.max;tmp.set(wx+passDir*.62,Math.abs(Math.sin(t*(r<.25?9:3)+i))*.05,G.orders.length<2?(pz0+pz1)/2:pz0+(pz1-pz0)*i/n);c.position.lerp(tmp,1-Math.exp(-dt*5));c.mouth.scale.y=r<.3?.11:.035});
+ for(const c of[...G.leaving]){c.bye-=dt;c.position.x+=passDir*dt*1.6;c.position.y=c.happy?Math.abs(Math.sin(t*12))*.25:0;if(!c.happy)c.rotation.y+=dt*3;if(c.bye<0){scene.remove(c);G.leaving.splice(G.leaving.indexOf(c),1)}}
+ for(const l of G.leaks)l.g.d.forEach((d,k)=>{const q=(t*1.5+k/12)%1;d.position.set(Math.cos(k*2.4)*q*.45,q*1.9-q*q*1.9+.03,Math.sin(k*2.4)*q*.45)});
+ water.position.y=G.water-.02;water.visible=G.water>.004;
+ // hands
+ const sg=sigOf(G.held);if(sg!=handSig){handSig=sg;heldG.clear();if(G.held){const m=itemMesh(G.held);m.traverse(o=>o.castShadow=false);heldG.add(m)}}
+ swing=Math.max(0,swing-dt);const b=calm?0:Math.sin(P.bob*2)*.008,by=calm?0:Math.abs(Math.cos(P.bob*2))*.01;hand.position.set(b,-.33+by,-.62-swing*.5);heldG.position.y=.01;heldG.rotation.x=.18;
+ gl[0].position.set(G.held?-.23:-.34,G.held?0:-.05,0);gl[1].position.set(G.held?.23:.34,(G.held?0:-.05)+(workT?Math.sin(t*36)*.05+.05:0),workT?-.1:0)}
+function resize(){const w=innerWidth,h=innerHeight;renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.75));renderer.setSize(w,h,false);cam.aspect=w/h;cam.fov=w<h?84:70;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);
+let last=performance.now(),seaT=0;
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000),t=now/1000;last=now;
+ if(G?.mode=='play'){step(dt);music()}const on=G?.mode=='play'||G?.mode=='pause';
+ seaT+=dt;if(seaT>.1&&!calm){drawSea(seaT,t);seaT=0}
+ const roll=calm?0:Math.sin(t*.5)*(G?.L.storm?.035:.008);hand.visible=on;
+ if(on){cam.position.set(P.x,EYE+(calm?0:Math.sin(P.bob*2)*.018),P.z);cam.rotation.set(P.pitch,P.yaw,roll)}
+ else{const a=calm?.6:.6+Math.sin(t*.12)*.35;cam.position.set(W*CS*.5+Math.sin(a)*W*.42,2.15,H*CS*.5+Math.cos(a)*H*.38);cam.lookAt(W*CS*.46,.9,H*CS*.42);cam.rotateY(innerWidth>700?.3:0)}
+ for(const q of lamp){q.rotation.z=-roll*3;q.rotation.x=roll*2}
+ if(sayT>0&&(sayT-=dt)<=0)$('say').style.opacity=0;
+ if(G?.mode!='pause')draw(dt,t);renderer.render(scene,cam)}
+build(LEVELS[0]);resize();menu('Galley Below',$('mp').textContent);requestAnimationFrame(frame);
+window.galley={P,keys,grab,toss,start,step,get G(){return G},get stations(){return stations},get grid(){return grid},CS}; // handy in the console
+}
+</script></body></html>
